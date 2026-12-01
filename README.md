@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # 🏥 Health Insurance Cost Prediction
 
 This project is an end-to-end **Machine Learning web application** that predicts **health insurance charges** based on user details such as age, BMI, smoking habits, and region. The trained model is deployed as an **interactive Streamlit web app**.
@@ -97,3 +98,59 @@ streamlit run app.py
 ## 🙌 Acknowledgements
 This project was built to understand the complete machine learning lifecycle, from model development to real-world deployment.
 
+=======
+# 💊 Health Insurance Cost Prediction
+
+A machine-learning web app that estimates a person's yearly medical insurance charges from their age, sex, BMI, number of children, smoking status and region.
+
+## Dataset
+
+`insurance.csv`: the public US medical-cost dataset (1,338 rows, 1 exact duplicate removed during training). Charges are in **US dollars**.
+
+| Feature  | Type        | Values                                         |
+|----------|-------------|------------------------------------------------|
+| age      | numeric     | 18 – 64                                        |
+| sex      | categorical | male / female                                  |
+| bmi      | numeric     | ~16 – 53                                       |
+| children | numeric     | 0 – 5                                          |
+| smoker   | categorical | yes / no                                       |
+| region   | categorical | northeast / northwest / southeast / southwest  |
+| charges  | target      | yearly medical charges (USD)                   |
+
+Key finding from the EDA (`HealthInsurance.ipynb`): **smoking is by far the strongest driver of cost**, and among smokers, a high BMI pushes charges up sharply.
+
+## Models
+
+| Model             | CV R² (5-fold) | Test R² | Test RMSE |
+|-------------------|----------------|---------|-----------|
+| Linear Regression | 0.73           | n/a     | n/a       |
+| Random Forest     | 0.83           | 0.89    | ~$4,400   |
+
+The model is chosen by cross-validation on the training set; the test set is only used for the final score.
+
+## Project structure
+
+```
+├── app.py              # Streamlit web app
+├── train.py            # Trains, compares and saves the model
+├── preprocess.py       # Shared feature encoding (training + prediction)
+├── insurance.csv       # Dataset
+├── HealthInsurance.ipynb  # Exploratory analysis
+├── model/
+│   └── health_insurance_model.pkl
+└── requirements.txt
+```
+
+## Run locally
+
+```bash
+pip install -r requirements.txt
+python train.py          # creates model/health_insurance_model.pkl
+streamlit run app.py
+```
+
+## Limitations
+
+- Trained on a small US dataset, so it is not valid for Indian insurance pricing.
+- Inputs outside the training ranges (e.g. age > 64) are not supported.
+>>>>>>> 9b249e5 (Add CV model selection, README, gitignore)

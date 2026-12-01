@@ -1,78 +1,75 @@
-import pandas as pd
-import numpy as np
-import joblib
+from pathlib import Path
 
-from sklearn.model_selection import train_test_split
-from sklearn.linear_model import LinearRegression
+import joblib
+import numpy as np
+import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.metrics import mean_squared_error, r2_score
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.model_selection import cross_val_score, train_test_split
 
 from preprocess import preprocess_dataframe
 
+BASE_DIR = Path(__file__).resolve().parent
+DATA_PATH = BASE_DIR / "insurance.csv"
+MODEL_DIR = BASE_DIR / "model"
+MODEL_PATH = MODEL_DIR / "health_insurance_model.pkl"
 
 # -----------------------------
-# 1. Load dataset
+# 1. Load and clean dataset
 # -----------------------------
-df = pd.read_csv("insurance.csv")
+df = pd.read_csv(DATA_PATH)
+n_dupes = df.duplicated().sum()
+df = df.drop_duplicates().reset_index(drop=True)
+print(f"Loaded {len(df)} rows (dropped {n_dupes} duplicate)")
 
 # -----------------------------
-# 2. Separate target variable
+# 2. Separate target and preprocess features
 # -----------------------------
 y = df["charges"]
-X = df.drop("charges", axis=1)
+X = preprocess_dataframe(df.drop("charges", axis=1))
 
 # -----------------------------
-# 3. Preprocess features
-# -----------------------------
-X = preprocess_dataframe(X)
-
-# -----------------------------
-# 4. Train-test split
+# 3. Train-test split
 # -----------------------------
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42
 )
-
 print("Training set shape:", X_train.shape)
 print("Testing set shape:", X_test.shape)
 
 # -----------------------------
-# 5. Train Linear Regression
+# 4. Compare models with 5-fold cross-validation on the TRAINING set only,
+#    so the test set stays untouched for the final, honest evaluation.
 # -----------------------------
-lr_model = LinearRegression()
-lr_model.fit(X_train, y_train)
+candidates = {
+    "Linear Regression": LinearRegression(),
+    "Random Forest": RandomForestRegressor(
+        n_estimators=150, min_samples_leaf=3, random_state=42, n_jobs=-1
+    ),
+}
 
-lr_pred = lr_model.predict(X_test)
-lr_rmse = np.sqrt(mean_squared_error(y_test, lr_pred))
-lr_r2 = r2_score(y_test, lr_pred)
+cv_scores = {}
+for name, model in candidates.items():
+    scores = cross_val_score(model, X_train, y_train, cv=5, scoring="r2")
+    cv_scores[name] = scores.mean()
+    print(f"{name}: CV R2 = {scores.mean():.4f} (+/- {scores.std():.4f})")
 
-print("\nLinear Regression Results")
-print("RMSE:", lr_rmse)
-print("R2 Score:", lr_r2)
-
-# -----------------------------
-# 6. Train Random Forest
-# -----------------------------
-rf_model = RandomForestRegressor(
-    n_estimators=150,
-    random_state=42
-)
-rf_model.fit(X_train, y_train)
-
-rf_pred = rf_model.predict(X_test)
-rf_rmse = np.sqrt(mean_squared_error(y_test, rf_pred))
-rf_r2 = r2_score(y_test, rf_pred)
-
-print("\nRandom Forest Results")
-print("RMSE:", rf_rmse)
-print("R2 Score:", rf_r2)
+best_name = max(cv_scores, key=cv_scores.get)
+best_model = candidates[best_name].fit(X_train, y_train)
 
 # -----------------------------
-# 7. Save the best model
+# 5. Final evaluation on the held-out test set
 # -----------------------------
-if rf_r2 > lr_r2:
-    print("\nSaving Random Forest model")
-    joblib.dump(rf_model, "model/health_insurance_model.pkl")
-else:
-    print("\nSaving Linear Regression model")
-    joblib.dump(lr_model, "model/health_insurance_model.pkl")
+pred = best_model.predict(X_test)
+print(f"\nBest model: {best_name}")
+print("Test R2:  ", round(r2_score(y_test, pred), 4))
+print("Test RMSE:", round(np.sqrt(mean_squared_error(y_test, pred)), 2))
+print("Test MAE: ", round(mean_absolute_error(y_test, pred), 2))
+
+# -----------------------------
+# 6. Save the model (create the folder if it doesn't exist)
+# -----------------------------
+MODEL_DIR.mkdir(exist_ok=True)
+joblib.dump(best_model, MODEL_PATH)
+print(f"\nSaved {best_name} to {MODEL_PATH}")
